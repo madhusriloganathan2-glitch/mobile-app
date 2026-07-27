@@ -3,16 +3,63 @@ import 'security_screen.dart';
 import 'language_selection_screen.dart';
 import '../services/language_service.dart';
 import '../services/localization_service.dart';
+import '../services/security_service.dart';
 
 /// [ProfileScreen] acts as the "You" tab of the application wrapper, letting users manage
 /// their configuration, preferences (such as language selection, security settings, privacy tiers,
 /// storage purge, and ephemeral modes), view the application build details, and reset the prototype.
-class ProfileScreen extends StatelessWidget {
+class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
+
+  @override
+  State<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends State<ProfileScreen> {
+  final SecurityService _securityService = SecurityService();
+  bool _appSecurityEnabled = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSecurityStatus();
+  }
+
+  Future<void> _loadSecurityStatus() async {
+    bool enabled = await _securityService.isLockEnabled();
+    setState(() {
+      _appSecurityEnabled = enabled;
+    });
+  }
+
+  Future<void> _toggleSecurity(bool value) async {
+    if (value) {
+      // Navigate to security screen to set up or just enable if already set
+      bool authenticated = await _securityService.authenticate();
+      if (authenticated) {
+        await _securityService.setLockEnabled(true);
+        setState(() {
+          _appSecurityEnabled = true;
+        });
+      }
+    } else {
+      bool authenticated = await _securityService.authenticate();
+      if (authenticated) {
+        await _securityService.setLockEnabled(false);
+        setState(() {
+          _appSecurityEnabled = false;
+        });
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final languageService = LanguageService();
+    const bgColor = Color(0xFF0B1019);
+    const cardColor = Color(0xFF161B22);
+    const accentColor = Color(0xFF00E5FF);
+    const textSecondary = Color(0xFF8B949E);
 
     return ListenableBuilder(
       listenable: languageService,
@@ -21,7 +68,7 @@ class ProfileScreen extends StatelessWidget {
         String t(String key) => LocalizationService.translate(lang, key);
 
         return Scaffold(
-          backgroundColor: const Color(0xFFF5F5F0),
+          backgroundColor: bgColor,
           body: SafeArea(
             child: SingleChildScrollView(
               padding: const EdgeInsets.symmetric(horizontal: 24.0),
@@ -29,92 +76,76 @@ class ProfileScreen extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const SizedBox(height: 20),
-
-                  // Section Title Header
-                  Text(
-                    t('you'),
-                    style: const TextStyle(
-                      color: Colors.black,
-                      fontSize: 32,
-                      fontWeight: FontWeight.w400,
-                      fontFamily: 'Serif',
+                  // Header
+                  const Text(
+                    "You",
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 40,
+                      fontWeight: FontWeight.bold,
                     ),
                   ),
-                  const SizedBox(height: 4),
-
-                  // Subtitle Information Label
-                  Text(
-                    t('settings_pref'),
-                    style: const TextStyle(
-                      color: Colors.grey,
-                      fontSize: 14,
-                    ),
+                  const SizedBox(height: 24),
+                  // Sub-navigation
+                  Row(
+                    children: [
+                      _buildSubNavItem("SETTINGS", true, accentColor),
+                      const SizedBox(width: 24),
+                      _buildSubNavItem("PREFERENCES", false, textSecondary),
+                      const SizedBox(width: 24),
+                      _buildSubNavItem("ABOUT", false, textSecondary),
+                    ],
                   ),
                   const SizedBox(height: 32),
 
-                  // User Profile Summary Card Widget
+                  // User Profile Card
                   Container(
                     padding: const EdgeInsets.all(20),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFEDE9D0),
-                      borderRadius: BorderRadius.circular(24),
+                      color: cardColor,
+                      borderRadius: BorderRadius.circular(16),
                     ),
                     child: Row(
                       children: [
-                        // User Profile Avatar Initial Circle
                         Container(
-                          width: 60,
-                          height: 60,
+                          width: 64,
+                          height: 64,
                           decoration: const BoxDecoration(
-                            color: Color(0xFFD35400),
+                            color: Color(0xFF4DB6AC),
                             shape: BoxShape.circle,
                           ),
                           child: const Center(
                             child: Text(
                               "R",
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 24,
-                                fontWeight: FontWeight.bold,
-                              ),
+                              style: TextStyle(color: bgColor, fontSize: 28, fontWeight: FontWeight.bold),
                             ),
                           ),
                         ),
                         const SizedBox(width: 16),
-
-                        // Profile Metadata Column (Name & Active Language/Tier Summary)
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
-                              t('you'),
-                              style: const TextStyle(
-                                color: Colors.black,
-                                fontSize: 18,
-                                fontWeight: FontWeight.bold,
-                              ),
+                            const Text(
+                              "You",
+                              style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold),
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              "${languageService.selectedLanguage} · 2 tiers",
-                              style: const TextStyle(
-                                color: Colors.grey,
-                                fontSize: 14,
-                              ),
+                              "हिन्दी • 1 tier security active",
+                              style: TextStyle(color: textSecondary, fontSize: 14),
                             ),
                           ],
                         ),
                       ],
                     ),
                   ),
-
                   const SizedBox(height: 40),
 
-                  // Preferences Group Header Label
-                  Text(
-                    t('preferences'),
-                    style: const TextStyle(
-                      color: Colors.grey,
+                  // Section Label
+                  const Text(
+                    "PREFERENCES & SECURITY",
+                    style: TextStyle(
+                      color: accentColor,
                       fontSize: 12,
                       letterSpacing: 1.2,
                       fontWeight: FontWeight.bold,
@@ -122,11 +153,13 @@ class ProfileScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 16),
 
-                  // Language Selection Setting Item
-                  _buildPreferenceItem(
-                    Icons.language,
-                    t('language'),
-                    languageService.selectedLanguage,
+                  // Language Item
+                  _buildPreferenceCard(
+                    icon: Icons.language,
+                    title: "Language",
+                    subtitle: "हिन्दी (Hindi)",
+                    accentColor: accentColor,
+                    cardColor: cardColor,
                     onTap: () {
                       Navigator.push(
                         context,
@@ -136,12 +169,15 @@ class ProfileScreen extends StatelessWidget {
                       );
                     },
                   ),
+                  const SizedBox(height: 12),
 
-                  // Security Settings Item
-                  _buildPreferenceItem(
-                    Icons.security_outlined,
-                    t('security'),
-                    t('security_sub'),
+                  // App Security Item
+                  _buildPreferenceCard(
+                    icon: Icons.security_outlined,
+                    title: "App Security",
+                    subtitle: "Biometric or PIN requirement",
+                    accentColor: accentColor,
+                    cardColor: cardColor,
                     onTap: () {
                       Navigator.push(
                         context,
@@ -149,38 +185,43 @@ class ProfileScreen extends StatelessWidget {
                       );
                     },
                   ),
+                  const SizedBox(height: 12),
 
-                  // Privacy Tiers Setting Item
-                  _buildPreferenceItem(
-                    Icons.track_changes,
-                    t('privacy_tiers'),
-                    t('privacy_tiers_sub'),
-                    onTap: () {},
+                  // Privacy Tiers Item
+                  _buildPreferenceCard(
+                    icon: Icons.shield_outlined,
+                    title: "Privacy tiers",
+                    subtitle: "1 active • BrahmAI listening mode",
+                    accentColor: accentColor,
+                    cardColor: cardColor,
+                  ),
+                  const SizedBox(height: 12),
+
+                  // Storage Item
+                  _buildPreferenceCard(
+                    icon: Icons.storage_outlined,
+                    title: "Storage & purge",
+                    subtitle: "184 KB on device",
+                    accentColor: accentColor,
+                    cardColor: cardColor,
+                  ),
+                  const SizedBox(height: 12),
+
+                  // Ephemeral Item
+                  _buildPreferenceCard(
+                    icon: Icons.face_outlined,
+                    title: "Ephemeral mode",
+                    subtitle: "Speak with no digital trace",
+                    accentColor: accentColor,
+                    cardColor: cardColor,
                   ),
 
-                  // Storage & Purge Configuration Setting Item
-                  _buildPreferenceItem(
-                    Icons.storage_outlined,
-                    t('storage_purge'),
-                    t('storage_purge_sub'),
-                    onTap: () {},
-                  ),
-
-                  // Ephemeral Mode Setting Item
-                  _buildPreferenceItem(
-                    Icons.waves,
-                    t('ephemeral_mode'),
-                    t('ephemeral_sub'),
-                    onTap: () {},
-                  ),
-
-                  const SizedBox(height: 40),
-
-                  // About Group Header Label
-                  Text(
-                    t('about'),
-                    style: const TextStyle(
-                      color: Colors.grey,
+                  const SizedBox(height: 48),
+                  // System Info Section Label
+                  const Text(
+                    "SYSTEM INFO",
+                    style: TextStyle(
+                      color: accentColor,
                       fontSize: 12,
                       letterSpacing: 1.2,
                       fontWeight: FontWeight.bold,
@@ -188,12 +229,12 @@ class ProfileScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 16),
 
-                  // About BrahmAI Application Details Card
+                  // BrahmAI Info Card
                   Container(
                     padding: const EdgeInsets.all(20),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFEDE9D0),
-                      borderRadius: BorderRadius.circular(24),
+                      color: cardColor,
+                      borderRadius: BorderRadius.circular(16),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -201,14 +242,15 @@ class ProfileScreen extends StatelessWidget {
                         Row(
                           children: [
                             Container(
-                              width: 40,
-                              height: 40,
+                              width: 48,
+                              height: 48,
                               decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                border: Border.all(color: Colors.black, width: 1),
+                                color: bgColor,
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
                               ),
                               child: const Center(
-                                child: Icon(Icons.wb_sunny_outlined, size: 24, color: Colors.orange),
+                                child: Icon(Icons.wb_sunny_outlined, color: Colors.white, size: 24),
                               ),
                             ),
                             const SizedBox(width: 16),
@@ -217,52 +259,48 @@ class ProfileScreen extends StatelessWidget {
                               children: [
                                 Text(
                                   "BrahmAI",
-                                  style: TextStyle(
-                                    color: Colors.black,
-                                    fontSize: 20,
-                                    fontWeight: FontWeight.w400,
-                                    fontFamily: 'Serif',
-                                  ),
+                                  style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
                                 ),
                                 Text(
-                                  "v0.1 · sovereign · on-device",
-                                  style: TextStyle(
-                                    color: Colors.grey,
-                                    fontSize: 12,
-                                  ),
+                                  "V0.1 • SOVEREIGN • ON-DEVICE",
+                                  style: TextStyle(color: accentColor, fontSize: 10, fontWeight: FontWeight.bold),
                                 ),
                               ],
                             ),
                           ],
                         ),
-                        const SizedBox(height: 16),
-                        Text(
-                          "\"${t('built_in_india')}\"",
-                          style: const TextStyle(
-                            color: Colors.grey,
-                            fontStyle: FontStyle.italic,
-                            fontSize: 14,
+                        const SizedBox(height: 24),
+                        Container(
+                          padding: const EdgeInsets.only(left: 16),
+                          decoration: const BoxDecoration(
+                            border: Border(left: BorderSide(color: accentColor, width: 2)),
+                          ),
+                          child: const Text(
+                            "\"Built in India. For the World.\"",
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontStyle: FontStyle.italic,
+                              fontSize: 16,
+                            ),
                           ),
                         ),
                       ],
                     ),
                   ),
 
-                  const SizedBox(height: 40),
-
-                  // Prototype Reset Action Button
+                  const SizedBox(height: 48),
+                  // Reset Button
                   Center(
-                    child: TextButton(
-                      onPressed: () {
-                        // TODO: Implement prototype reset state logic here
-                      },
-                      child: Text(
-                        t('reset_prototype'),
-                        style: const TextStyle(
-                          color: Color(0xFFA93226),
-                          fontSize: 18,
-                          fontWeight: FontWeight.w500,
-                        ),
+                    child: OutlinedButton(
+                      onPressed: () {},
+                      style: OutlinedButton.styleFrom(
+                        side: const BorderSide(color: Color(0xFF161B22)),
+                        padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 16),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      ),
+                      child: const Text(
+                        "RESET PROTOTYPE",
+                        style: TextStyle(color: Color(0xFFF44336), fontSize: 14, fontWeight: FontWeight.bold),
                       ),
                     ),
                   ),
@@ -276,22 +314,56 @@ class ProfileScreen extends StatelessWidget {
     );
   }
 
-  /// Helper widget to construct individual preference menu option rows consistently
-  Widget _buildPreferenceItem(IconData icon, String title, String subtitle, {VoidCallback? onTap}) {
+  Widget _buildSubNavItem(String label, bool active, Color color) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: TextStyle(
+            color: color,
+            fontSize: 12,
+            fontWeight: FontWeight.bold,
+            letterSpacing: 1.2,
+          ),
+        ),
+        if (active)
+          Container(
+            margin: const EdgeInsets.only(top: 4),
+            width: 4,
+            height: 4,
+            decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildPreferenceCard({
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required Color accentColor,
+    required Color cardColor,
+    Widget? trailing,
+    VoidCallback? onTap,
+  }) {
     return GestureDetector(
       onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.only(bottom: 24.0),
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: cardColor,
+          borderRadius: BorderRadius.circular(16),
+        ),
         child: Row(
           children: [
             Container(
-              width: 48,
-              height: 48,
+              padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: const Color(0xFFEBEBE0),
-                borderRadius: BorderRadius.circular(12),
+                color: const Color(0xFF0B1019),
+                borderRadius: BorderRadius.circular(8),
               ),
-              child: Icon(icon, color: Colors.black87),
+              child: Icon(icon, color: accentColor, size: 20),
             ),
             const SizedBox(width: 16),
             Expanded(
@@ -300,24 +372,20 @@ class ProfileScreen extends StatelessWidget {
                 children: [
                   Text(
                     title,
-                    style: const TextStyle(
-                      color: Colors.black,
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                    ),
+                    style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 2),
                   Text(
                     subtitle,
-                    style: const TextStyle(
-                      color: Colors.grey,
-                      fontSize: 13,
-                    ),
+                    style: const TextStyle(color: Color(0xFF8B949E), fontSize: 12),
                   ),
                 ],
               ),
             ),
-            const Icon(Icons.arrow_forward_ios, color: Colors.grey, size: 16),
+            if (trailing != null)
+              trailing
+            else
+              const Icon(Icons.arrow_forward_ios, color: Color(0xFF8B949E), size: 14),
           ],
         ),
       ),

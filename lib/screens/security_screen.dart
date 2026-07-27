@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import '../services/security_service.dart';
+import 'pin_setup_screen.dart';
+import 'biometric_setup_screen.dart';
+import 'pin_management_screen.dart';
 
 /// [SecurityScreen] provides the security settings panel for the application.
 /// It allows users to configure passkeys, toggle biometric application locking,
@@ -14,8 +17,9 @@ class SecurityScreen extends StatefulWidget {
 
 class _SecurityScreenState extends State<SecurityScreen> {
   final SecurityService _securityService = SecurityService();
-  bool _appLockEnabled = false;
-  int _inactivityThreshold = 0;
+  bool _globalSecurityEnabled = false;
+  bool _biometricsEnrolled = false;
+  bool _hasPin = false;
 
   @override
   void initState() {
@@ -26,287 +30,431 @@ class _SecurityScreenState extends State<SecurityScreen> {
   /// Asynchronously loads current security and app lock preferences from storage
   Future<void> _loadSettings() async {
     bool enabled = await _securityService.isLockEnabled();
-    int threshold = await _securityService.getThreshold();
+    String method = await _securityService.getLockMethod();
+    String? pin = await _securityService.getPin();
+    
+    // Auto-sync logic: If lock is enabled but no methods exist, or vice versa
+    bool anyActive = pin != null || (method == 'biometric' && enabled);
+    
     setState(() {
-      _appLockEnabled = enabled;
-      _inactivityThreshold = threshold;
+      _globalSecurityEnabled = enabled && anyActive;
+      _biometricsEnrolled = method == 'biometric' && enabled;
+      _hasPin = pin != null;
     });
+
+    // Ensure the underlying storage reflects this if it drifted
+    if (enabled && !anyActive) {
+      await _securityService.setLockEnabled(false);
+    }
   }
 
-  /// Updates the inactivity threshold duration for application locking
-  Future<void> _updateThreshold(int value) async {
-    await _securityService.setThreshold(value);
-    setState(() {
-      _inactivityThreshold = value;
-    });
-  }
-
-  /// Handles toggling the application lock state with biometric/device authentication checks
-  Future<void> _toggleAppLock(bool value) async {
+  /// Handles toggling the global application lock state
+  Future<void> _toggleGlobalSecurity(bool value) async {
     if (value) {
-      bool authenticated = await _securityService.authenticate();
-      if (authenticated) {
-        await _securityService.setLockEnabled(true);
-        setState(() {
-          _appLockEnabled = true;
-        });
+      String? pin = await _securityService.getPin();
+      bool biometricsAllowed = await _securityService.isLockEnabled() && (await _securityService.getLockMethod() == 'biometric');
+      
+      if (pin == null && !biometricsAllowed) {
+        // Nothing setup, guide to PIN setup as a primary choice
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text("Please set up a PIN or enable biometrics first.")),
+          );
+        }
+        return;
       }
+      
+      await _securityService.setLockEnabled(true);
+      setState(() {
+        _globalSecurityEnabled = true;
+      });
     } else {
       bool authenticated = await _securityService.authenticate();
       if (authenticated) {
         await _securityService.setLockEnabled(false);
         setState(() {
-          _appLockEnabled = false;
+          _globalSecurityEnabled = false;
         });
       }
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.black,
-      appBar: AppBar(
-        backgroundColor: Colors.black,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Colors.white),
-          onPressed: () => Navigator.pop(context),
-        ),
-        title: const Text(
-          "Security",
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-        ),
-        centerTitle: true,
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _buildSectionTitle("Log in"),
-            _buildSecurityCard(
-              title: "Security keys & passkeys",
-              trailingText: "Add",
-              onTap: () {},
-            ),
-            _buildDescription("Use passkeys or hardware security keys to sign in. These phishing-resistant methods provide stronger protection than passwords."),
+  void _showEnableBiometricsDialog() {
+    const cardColor = Color(0xFF161B22);
+    const accentColor = Color(0xFF00E5FF);
+    const textSecondary = Color(0xFF8B949E);
 
-            const SizedBox(height: 24),
-            _buildSectionTitle("App Access"),
-            _buildLockToggleCard(),
-            if (_appLockEnabled) ...[
-              const SizedBox(height: 8),
-              _buildThresholdCard(),
-            ],
-            _buildDescription("Require biometric authentication (Face ID/Fingerprint) or device PIN every time you open the app."),
-
-            const SizedBox(height: 24),
-            _buildSectionTitle("Multi Factor Authentication"),
-            _buildSecurityCard(
-              title: "Authenticator app",
-              trailingText: "Off",
-              onTap: () {},
-            ),
-            const SizedBox(height: 8),
-            _buildSecurityCard(
-              title: "Text message",
-              trailingText: "Off",
-              onTap: () {},
-            ),
-            _buildDescription("Require an extra security challenge when logging in. If you are unable to pass this challenge, you will have the option to recover your account."),
-
-            const SizedBox(height: 24),
-            _buildSectionTitle("Sessions"),
-            _buildSecurityCard(
-              title: "Active sessions",
-              trailingText: "3",
-              onTap: () {},
-            ),
-            _buildDescription("View all devices and sessions that have accessed your account. You can review active sessions, remove trusted devices, or use Log out all to end sessions."),
-
-            const SizedBox(height: 24),
-            _buildSectionTitle("Advanced security"),
-            _buildSecurityCard(
-              title: "Advanced account security",
-              onTap: () {},
-            ),
-            const SizedBox(height: 8),
-            _buildSecurityCard(
-              title: "Lockdown mode",
-              onTap: () {},
-            ),
-            const SizedBox(height: 40),
-          ],
-        ),
-      ),
-    );
-  }
-
-  /// Helper widget to build section category title headings
-  Widget _buildSectionTitle(String title) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12.0, left: 4),
-      child: Text(
-        title,
-        style: const TextStyle(
-          color: Colors.grey,
-          fontSize: 14,
-          fontWeight: FontWeight.w500,
-        ),
-      ),
-    );
-  }
-
-  /// Helper widget to build explanatory text descriptions under security groups
-  Widget _buildDescription(String text) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 12.0, left: 4, right: 4),
-      child: Text(
-        text,
-        style: TextStyle(
-          color: Colors.grey.shade600,
-          fontSize: 13,
-          height: 1.4,
-        ),
-      ),
-    );
-  }
-
-  /// Helper widget to build the inactivity threshold selector card
-  Widget _buildThresholdCard() {
-    String label;
-    switch (_inactivityThreshold) {
-      case 0: label = "Immediately"; break;
-      case 1: label = "After 1 minute"; break;
-      case 5: label = "After 5 minutes"; break;
-      case 15: label = "After 15 minutes"; break;
-      default: label = "Immediately";
-    }
-
-    return GestureDetector(
-      onTap: () {
-        showModalBottomSheet(
-          context: context,
-          backgroundColor: const Color(0xFF1E1E1E),
-          shape: const RoundedRectangleBorder(
-            borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => Dialog(
+        backgroundColor: Colors.transparent,
+        child: Container(
+          padding: const EdgeInsets.all(32),
+          decoration: BoxDecoration(
+            color: cardColor,
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
           ),
-          builder: (context) => Column(
+          child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              _buildThresholdOption("Immediately", 0),
-              _buildThresholdOption("After 1 minute", 1),
-              _buildThresholdOption("After 5 minutes", 5),
-              _buildThresholdOption("After 15 minutes", 15),
-              const SizedBox(height: 20),
+              // Shield Icon in square container
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.05),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: accentColor.withValues(alpha: 0.3)),
+                ),
+                child: const Icon(Icons.shield_outlined, color: accentColor, size: 40),
+              ),
+              const SizedBox(height: 32),
+              const Text(
+                "Enable Biometrics",
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 24,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 16),
+              const Text(
+                "Authenticate to allow access for\nFaceID and fingerprint sign-in.",
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: textSecondary,
+                  fontSize: 16,
+                  height: 1.5,
+                ),
+              ),
+              const SizedBox(height: 40),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => Navigator.pop(context),
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                        side: BorderSide(color: Colors.white.withValues(alpha: 0.2)),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      ),
+                      child: const Text(
+                        "Cancel",
+                        style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: ElevatedButton(
+                      onPressed: () async {
+                        Navigator.pop(context);
+                        bool authenticated = await _securityService.authenticate();
+                        if (authenticated) {
+                          await _securityService.setLockMethod('biometric');
+                          await _securityService.setLockEnabled(true);
+                          _loadSettings();
+                        }
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF4DB6AC), // Cyan/Teal as per image
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      ),
+                      child: const Text(
+                        "Authenticate",
+                        style: TextStyle(color: Color(0xFF0B1019), fontSize: 16, fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ],
           ),
-        );
-      },
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
-        decoration: BoxDecoration(
-          color: const Color(0xFF1E1E1E),
-          borderRadius: BorderRadius.circular(16),
-        ),
-        child: Row(
-          children: [
-            const Expanded(
-              child: Text(
-                "Lock after inactivity",
-                style: TextStyle(color: Colors.white, fontSize: 16),
-              ),
-            ),
-            Text(
-              label,
-              style: const TextStyle(color: Color(0xFFE67E22), fontSize: 14),
-            ),
-            const SizedBox(width: 8),
-            const Icon(Icons.arrow_forward_ios, color: Colors.grey, size: 16),
-          ],
         ),
       ),
     );
   }
 
-  /// Helper widget to build individual duration option items inside the bottom sheet
-  Widget _buildThresholdOption(String title, int value) {
-    bool isSelected = _inactivityThreshold == value;
-    return ListTile(
-      title: Text(title, style: const TextStyle(color: Colors.white)),
-      trailing: isSelected ? const Icon(Icons.check, color: Color(0xFFE67E22)) : null,
-      onTap: () {
-        _updateThreshold(value);
-        Navigator.pop(context);
-      },
-    );
+  void _handleBiometricTap() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (context) => const BiometricSetupScreen()),
+    ).then((_) => _loadSettings());
   }
 
-  /// Helper widget to build individual security option card elements
-  Widget _buildSecurityCard({required String title, String? trailingText, VoidCallback? onTap}) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
-        decoration: BoxDecoration(
-          color: const Color(0xFF1E1E1E),
-          borderRadius: BorderRadius.circular(16),
-        ),
-        child: Row(
+  void _handlePinCardTap() {
+    if (_hasPin) {
+      Navigator.push(
+        context,
+        MaterialPageRoute(builder: (context) => const PinManagementScreen()),
+      ).then((_) => _loadSettings());
+    } else {
+      Navigator.push(
+        context,
+        MaterialPageRoute(builder: (context) => const PinSetupScreen()),
+      ).then((_) => _loadSettings());
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const bgColor = Color(0xFF0B1019);
+    const cardColor = Color(0xFF161B22);
+    const accentColor = Color(0xFF00E5FF);
+    const textSecondary = Color(0xFF8B949E);
+
+    return Scaffold(
+      backgroundColor: bgColor,
+      body: SafeArea(
+        child: Column(
           children: [
+            // Custom Header
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              child: Row(
+                children: [
+                  IconButton(
+                    icon: const Icon(Icons.arrow_back, color: Colors.white),
+                    onPressed: () => Navigator.pop(context),
+                  ),
+                  const SizedBox(width: 8),
+                  const Text(
+                    "App Security",
+                    style: TextStyle(
+                      color: accentColor,
+                      fontSize: 24,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const Spacer(),
+                  const Icon(Icons.notifications_outlined, color: Color(0xFF8B949E)),
+                ],
+              ),
+            ),
+
             Expanded(
-              child: Text(
-                title,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w400,
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const SizedBox(height: 24),
+                    _buildSectionTitle("GLOBAL PROTECTION", accentColor),
+                    const SizedBox(height: 16),
+                    // Global Toggle Card
+                    Container(
+                      padding: const EdgeInsets.all(20),
+                      decoration: BoxDecoration(
+                        color: cardColor,
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: Row(
+                        children: [
+                          const Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  "App Security",
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                                SizedBox(height: 4),
+                                Text(
+                                  "Enable global locking for all vault access",
+                                  style: TextStyle(
+                                    color: textSecondary,
+                                    fontSize: 14,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Switch(
+                            value: _globalSecurityEnabled,
+                            onChanged: _toggleGlobalSecurity,
+                            activeColor: Colors.white,
+                            activeTrackColor: const Color(0xFF4DB6AC),
+                          ),
+                        ],
+                      ),
+                    ),
+
+                    const SizedBox(height: 32),
+                    _buildSectionTitle("AUTHENTICATION METHODS", accentColor),
+                    const SizedBox(height: 16),
+
+                    // Device Biometrics Card
+                    _buildMethodCard(
+                      icon: Icons.fingerprint,
+                      title: "Device Biometrics",
+                      subtitle: "Use FaceID or Fingerprint for Instant access",
+                      cardColor: cardColor,
+                      accentColor: accentColor,
+                      onTap: _handleBiometricTap,
+                    ),
+                    const SizedBox(height: 12),
+
+                    // App-Specific PIN Card
+                    _buildMethodCard(
+                      icon: Icons.grid_view,
+                      title: "App-Specific PIN",
+                      subtitle: "Set a unique 4-digit code for this vault",
+                      cardColor: cardColor,
+                      accentColor: accentColor,
+                      onTap: _handlePinCardTap,
+                    ),
+
+                    const SizedBox(height: 48),
+
+                    // Why use App Security Box
+                    Container(
+                      padding: const EdgeInsets.all(20),
+                      decoration: BoxDecoration(
+                        color: cardColor.withValues(alpha: 0.3),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: const Color(0xFF00E5FF).withValues(alpha: 0.1)),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              const Icon(Icons.info_outline, color: accentColor, size: 20),
+                              const SizedBox(width: 12),
+                              const Text(
+                                "Why use App Security?",
+                                style: TextStyle(
+                                  color: accentColor,
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 16),
+                          const Text(
+                            "App-level locking adds an extra layer of sovereign protection even if your device is already unlocked. Our \"Scientific Calm\" approach ensures that while security is robust, the interruption to your workflow is minimal and seamless.",
+                            style: TextStyle(
+                              color: textSecondary,
+                              fontSize: 14,
+                              height: 1.5,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+
+                    const SizedBox(height: 48),
+                    // Centered Shield Icon
+                    const Center(
+                      child: Icon(Icons.shield_outlined, color: Colors.white10, size: 48),
+                    ),
+                    const SizedBox(height: 40),
+                  ],
                 ),
               ),
             ),
-            if (trailingText != null)
-              Text(
-                trailingText,
-                style: const TextStyle(color: Colors.grey, fontSize: 14),
-              ),
-            const SizedBox(width: 8),
-            const Icon(Icons.arrow_forward_ios, color: Colors.grey, size: 16),
+          ],
+        ),
+      ),
+      bottomNavigationBar: Theme(
+        data: Theme.of(context).copyWith(
+          canvasColor: bgColor,
+        ),
+        child: BottomNavigationBar(
+          type: BottomNavigationBarType.fixed,
+          backgroundColor: bgColor,
+          currentIndex: 3, // "You" tab
+          selectedItemColor: accentColor,
+          unselectedItemColor: textSecondary,
+          selectedLabelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+          unselectedLabelStyle: const TextStyle(fontSize: 12),
+          onTap: (index) {
+            if (index != 3) Navigator.pop(context);
+          },
+          items: const [
+            BottomNavigationBarItem(icon: Icon(Icons.home_outlined), label: "Home"),
+            BottomNavigationBarItem(icon: Icon(Icons.chat_bubble_outline), label: "Chat"),
+            BottomNavigationBarItem(icon: Icon(Icons.library_books_outlined), label: "Library"),
+            BottomNavigationBarItem(icon: Icon(Icons.person), label: "You"),
           ],
         ),
       ),
     );
   }
 
-  /// Helper widget to build the Application Lock toggle card container
-  Widget _buildLockToggleCard() {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-      decoration: BoxDecoration(
-        color: const Color(0xFF1E1E1E),
-        borderRadius: BorderRadius.circular(16),
+  Widget _buildSectionTitle(String title, Color color) {
+    return Text(
+      title,
+      style: TextStyle(
+        color: color,
+        fontSize: 10,
+        fontWeight: FontWeight.bold,
+        letterSpacing: 1.2,
       ),
-      child: Row(
-        children: [
-          const Expanded(
-            child: Text(
-              "Application Lock",
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 16,
-                fontWeight: FontWeight.w400,
+    );
+  }
+
+  Widget _buildMethodCard({
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required Color cardColor,
+    required Color accentColor,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: cardColor,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.05),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(icon, color: accentColor, size: 24),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    subtitle,
+                    style: const TextStyle(
+                      color: Color(0xFF8B949E),
+                      fontSize: 14,
+                    ),
+                  ),
+                ],
               ),
             ),
-          ),
-          Switch(
-            value: _appLockEnabled,
-            onChanged: _toggleAppLock,
-            activeThumbColor: const Color(0xFFE67E22),
-            activeTrackColor: const Color(0xFFE67E22).withValues(alpha: 0.5),
-            inactiveThumbColor: Colors.grey,
-            inactiveTrackColor: Colors.grey.shade800,
-          ),
-        ],
+            const Icon(Icons.arrow_forward_ios, color: Color(0xFF8B949E), size: 16),
+          ],
+        ),
       ),
     );
   }

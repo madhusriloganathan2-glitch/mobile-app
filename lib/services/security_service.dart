@@ -14,12 +14,18 @@ class SecurityService {
   static const String _pinKey = 'app_pin';
   static const String _thresholdKey = 'app_lock_threshold'; // minutes
   static const String _lastActiveKey = 'app_last_active';
+  static const String _onboardedKey = 'app_onboarded';
 
   /// Checks if biometric authentication or device-supported fallback is available on the device
   Future<bool> isBiometricAvailable() async {
     final bool canAuthenticateWithBiometrics = await _auth.canCheckBiometrics;
     final bool canAuthenticate = canAuthenticateWithBiometrics || await _auth.isDeviceSupported();
     return canAuthenticate;
+  }
+
+  /// Checks if the device has any security (PIN, pattern, or biometrics) enabled at the OS level
+  Future<bool> isDeviceSecured() async {
+    return await _auth.isDeviceSupported();
   }
 
   /// Prompts the user with a system-level biometric or device credential authentication dialog
@@ -47,12 +53,44 @@ class SecurityService {
   /// Securely saves the fallback user PIN code and sets the lock method preference
   Future<void> savePin(String pin) async {
     await _storage.write(key: _pinKey, value: pin);
-    await _storage.write(key: _lockMethodKey, value: 'pin');
+    await setLockMethod('pin');
   }
 
   /// Retrieves the saved fallback user PIN code from secure storage
   Future<String?> getPin() async {
     return await _storage.read(key: _pinKey);
+  }
+
+  /// Verifies if the entered PIN matches the stored PIN
+  Future<bool> verifyPin(String pin) async {
+    String? storedPin = await getPin();
+    return storedPin == pin;
+  }
+
+  /// Removes the app-specific PIN and resets lock method if necessary
+  Future<void> deletePin() async {
+    await _storage.delete(key: _pinKey);
+    // If we were using PIN, we should probably disable the lock 
+    // unless biometrics are intended to be a fallback.
+    await setLockEnabled(false);
+  }
+
+  /// Explicitly disables biometric locking
+  Future<void> disableBiometrics() async {
+    String method = await getLockMethod();
+    if (method == 'biometric') {
+      await setLockEnabled(false);
+    }
+  }
+
+  /// Persists the preferred lock method ('biometric' or 'pin')
+  Future<void> setLockMethod(String method) async {
+    await _storage.write(key: _lockMethodKey, value: method);
+  }
+
+  /// Retrieves the current lock method (defaults to 'biometric')
+  Future<String> getLockMethod() async {
+    return await _storage.read(key: _lockMethodKey) ?? 'biometric';
   }
 
   /// Persists the inactivity threshold duration (in minutes) required before locking the app
@@ -91,4 +129,18 @@ class SecurityService {
 
     return diff.inMinutes >= thresholdMins;
   }
-}
+
+  /// Persists whether the user has completed the onboarding process
+  Future<void> setOnboarded(bool value) async {
+    await _storage.write(key: _onboardedKey, value: value.toString());
+  }
+
+  /// Checks if any application-specific security method is currently configured and active
+  Future<bool> isAnySecurityMethodActive() async {
+    String? pin = await getPin();
+    bool enabled = await isLockEnabled();
+    // For this logic, we assume biometric is "active" if it's the current method and enabled
+    String method = await getLockMethod();
+    bool biometricsActive = method == 'biometric' && enabled;
+    return pin != null || biometricsActive;
+  }

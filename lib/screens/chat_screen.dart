@@ -60,17 +60,22 @@ class _ChatScreenState extends State<ChatScreen> {
             children: [
               // Top privacy and active status indicator banner
               Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(vertical: 8),
                 color: const Color(0xFFE8F3EF),
-                child: Center(
-                  child: Text(
-                    "• ${t('on_device_only').toUpperCase()} · ${t('active').toUpperCase()}",
-                    style: const TextStyle(
-                      color: Color(0xFF2E7D32),
-                      fontSize: 10,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 1,
+                child: SafeArea(
+                  bottom: false,
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Center(
+                      child: Text(
+                        "• ${t('on_device_only').toUpperCase()} · ${t('active').toUpperCase()}",
+                        style: const TextStyle(
+                          color: Color(0xFF2E7D32),
+                          fontSize: 10,
+                          fontWeight: FontWeight.bold,
+                          letterSpacing: 1,
+                        ),
+                      ),
                     ),
                   ),
                 ),

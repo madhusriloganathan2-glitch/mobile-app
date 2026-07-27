@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'main_wrapper.dart';
+import '../services/security_service.dart';
 
 /// [ModelDownloadScreen] simulates the one-time setup of the on-device AI model.
 /// It shows the download progress, configuration options, and additional language packs.
@@ -226,13 +227,18 @@ class _ModelDownloadScreenState extends State<ModelDownloadScreen> {
                 width: double.infinity,
                 height: 56,
                 child: ElevatedButton(
-                  onPressed: () {
+                  onPressed: () async {
+                    // Mark as onboarded
+                    await SecurityService().setOnboarded(true);
+                    
                     // Final entry into the app
-                    Navigator.pushAndRemoveUntil(
-                      context,
-                      MaterialPageRoute(builder: (context) => const MainWrapper()),
-                      (route) => false,
-                    );
+                    if (mounted) {
+                      Navigator.pushAndRemoveUntil(
+                        context,
+                        MaterialPageRoute(builder: (context) => const MainWrapper()),
+                        (route) => false,
+                      );
+                    }
                   },
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFFD35400),
