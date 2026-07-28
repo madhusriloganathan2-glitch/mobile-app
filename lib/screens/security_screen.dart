@@ -181,7 +181,7 @@ class _SecurityScreenState extends State<SecurityScreen> {
   void _handleBiometricTap() {
     Navigator.push(
       context,
-      MaterialPageRoute(builder: (context) => const BiometricSetupScreen()),
+      MaterialPageRoute(builder: (context) => BiometricSetupScreen()),
     ).then((_) => _loadSettings());
   }
 
@@ -189,12 +189,12 @@ class _SecurityScreenState extends State<SecurityScreen> {
     if (_hasPin) {
       Navigator.push(
         context,
-        MaterialPageRoute(builder: (context) => const PinManagementScreen()),
+        MaterialPageRoute(builder: (context) => PinManagementScreen()),
       ).then((_) => _loadSettings());
     } else {
       Navigator.push(
         context,
-        MaterialPageRoute(builder: (context) => const PinSetupScreen()),
+        MaterialPageRoute(builder: (context) => PinSetupScreen()),
       ).then((_) => _loadSettings());
     }
   }
@@ -279,7 +279,6 @@ class _SecurityScreenState extends State<SecurityScreen> {
                           Switch(
                             value: _globalSecurityEnabled,
                             onChanged: _toggleGlobalSecurity,
-                            activeColor: Colors.white,
                             activeTrackColor: const Color(0xFF4DB6AC),
                           ),
                         ],

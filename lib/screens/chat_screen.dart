@@ -3,8 +3,7 @@ import '../services/language_service.dart';
 import '../services/localization_service.dart';
 
 /// [ChatScreen] provides the primary conversational interface for users.
-/// It features real-time localization support, dynamic suggestion chips,
-/// on-device privacy status indicators, and a responsive message input bar.
+/// Redesigned to match the "Brahm-edge" dark theme aesthetic with a custom sidebar and incognito mode.
 class ChatScreen extends StatefulWidget {
   const ChatScreen({super.key});
 
@@ -13,14 +12,45 @@ class ChatScreen extends StatefulWidget {
 }
 
 class _ChatScreenState extends State<ChatScreen> {
-  // Controls text input and tracks input content state
   final TextEditingController _controller = TextEditingController();
+  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   bool _hasText = false;
+  bool _isIncognito = false;
+
+  String _selectedPillar = "Workplace";
+  String _selectedPillarSubtitle = "Professional Tasks";
+
+  final List<Map<String, dynamic>> _pillars = [
+    {
+      "title": "Operational",
+      "subtitle": "Systems & Logic",
+      "icon": Icons.auto_awesome_outlined,
+    },
+    {
+      "title": "Personal Counsel",
+      "subtitle": "Private Guidance",
+      "icon": Icons.face_retouching_natural_outlined,
+    },
+    {
+      "title": "Workplace",
+      "subtitle": "Professional Tasks",
+      "icon": Icons.work_outline,
+    },
+    {
+      "title": "Culture & Family",
+      "subtitle": "Relationships",
+      "icon": Icons.groups_outlined,
+    },
+    {
+      "title": "Daily Journal",
+      "subtitle": "Record Thoughts",
+      "icon": Icons.edit_note_outlined,
+    },
+  ];
 
   @override
   void initState() {
     super.initState();
-    // Listen to changes in the text field to dynamically toggle send button styles
     _controller.addListener(() {
       setState(() {
         _hasText = _controller.text.trim().isNotEmpty;
@@ -34,253 +64,428 @@ class _ChatScreenState extends State<ChatScreen> {
     super.dispose();
   }
 
-  /// Handles sending message logic (clears input if text is present)
   void _handleSend() {
     if (_hasText) {
-      // TODO: Implement actual message submission and processing pipeline
       _controller.clear();
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    // Access the LanguageService to listen for locale changes across the widget lifecycle
-    final languageService = LanguageService();
+  void _showPillarSelector() {
+    const bgColor = Color(0xFF0B1019);
+    const cardColor = Color(0xFF161B22);
+    const accentColor = Color(0xFF00E5FF);
+    const textSecondary = Color(0xFF8B949E);
 
-    return ListenableBuilder(
-      listenable: languageService,
-      builder: (context, _) {
-        final lang = languageService.selectedLanguage;
-        String t(String key) => LocalizationService.translate(lang, key);
-        String currentLangCode = _getShortCode(lang);
-
-        return Scaffold(
-          backgroundColor: const Color(0xFFF5F5F0),
-          body: Column(
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: bgColor,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (context) {
+        return Container(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 32),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Top privacy and active status indicator banner
-              Container(
-                color: const Color(0xFFE8F3EF),
-                child: SafeArea(
-                  bottom: false,
-                  child: Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    child: Center(
-                      child: Text(
-                        "• ${t('on_device_only').toUpperCase()} · ${t('active').toUpperCase()}",
-                        style: const TextStyle(
-                          color: Color(0xFF2E7D32),
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: 1,
-                        ),
-                      ),
+              Row(
+                children: [
+                  Container(
+                    width: 4,
+                    height: 24,
+                    decoration: BoxDecoration(
+                      color: accentColor,
+                      borderRadius: BorderRadius.circular(2),
                     ),
                   ),
-                ),
-              ),
-
-              // Custom Navigation/App Bar Section
-              SafeArea(
-                bottom: false,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
-                  child: Row(
-                    children: [
-                      IconButton(
-                        onPressed: () => Navigator.pop(context),
-                        icon: const Icon(Icons.arrow_back_ios, size: 20),
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(),
-                      ),
-                      const Spacer(),
-                      Column(
-                        children: [
-                          Row(
-                            children: [
-                              const Text(
-                                "BrahmAI",
-                                style: TextStyle(
-                                  fontSize: 24,
-                                  fontWeight: FontWeight.w400,
-                                  fontFamily: 'Serif',
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              // Language badge showing short-code (e.g., 'En', 'Hi')
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(12),
-                                  border: Border.all(color: Colors.orange.shade300),
-                                ),
-                                child: Text(
-                                  currentLangCode,
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    color: Color(0xFFE67E22),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const Text(
-                            "thinking with you · privately",
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: Colors.grey,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const Spacer(),
-                      const Icon(Icons.more_vert),
-                    ],
+                  const SizedBox(width: 12),
+                  const Text(
+                    "Select your companion pillar",
+                    style: TextStyle(
+                      color: accentColor,
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
-                ),
+                ],
               ),
-              const Divider(height: 1, color: Color(0xFFE0E0DB)),
-
-              // Main Scrollable Chat Area
-              Expanded(
-                child: ListView(
-                  padding: const EdgeInsets.all(24),
-                  children: [
-                    // AI Initial Greeting Message Bubble
-                    Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFEDE9D0),
-                        borderRadius: BorderRadius.circular(20),
+              const SizedBox(height: 24),
+              ..._pillars.map((pillar) {
+                bool isSelected = pillar['title'] == _selectedPillar;
+                return GestureDetector(
+                  onTap: () {
+                    setState(() {
+                      _selectedPillar = pillar['title'];
+                      _selectedPillarSubtitle = pillar['subtitle'];
+                    });
+                    Navigator.pop(context);
+                  },
+                  child: Container(
+                    margin: const EdgeInsets.only(bottom: 12),
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: cardColor,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                        color: isSelected ? accentColor.withValues(alpha: 0.3) : Colors.transparent,
                       ),
-                      child: RichText(
-                        text: TextSpan(
-                          style: const TextStyle(
-                            color: Colors.black,
-                            fontSize: 16,
-                            height: 1.5,
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: bgColor,
+                            borderRadius: BorderRadius.circular(12),
                           ),
+                          child: Icon(
+                            pillar['icon'],
+                            color: isSelected ? accentColor : textSecondary,
+                            size: 24,
+                          ),
+                        ),
+                        const SizedBox(width: 16),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            TextSpan(
-                              text: "• ${t('on_device_only').toUpperCase()} ",
-                              style: const TextStyle(
-                                color: Color(0xFF2E7D32),
+                            Text(
+                              pillar['title'],
+                              style: TextStyle(
+                                color: isSelected ? accentColor : Colors.white,
+                                fontSize: 16,
                                 fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            Text(
+                              pillar['subtitle'],
+                              style: const TextStyle(
+                                color: textSecondary,
                                 fontSize: 12,
                               ),
                             ),
-                            TextSpan(
-                              text: _getGreeting(lang),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              }),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildSidebar() {
+    const bgColor = Color(0xFF0B121C);
+    const accentColor = Color(0xFF00E5FF);
+    const textSecondary = Color(0xFF8B949E);
+
+    return Drawer(
+      backgroundColor: bgColor,
+      child: SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(24.0),
+              child: Row(
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
+                    ),
+                    child: const Center(
+                      child: Icon(Icons.psychology_outlined, color: Colors.white, size: 24),
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        "Brahm-edge",
+                        style: TextStyle(
+                          color: accentColor,
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      Text(
+                        _selectedPillar,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 14,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            _buildSidebarItem(Icons.settings_outlined, "Model"),
+            _buildSidebarItem(Icons.book_outlined, "Prompt Library"),
+            _buildSidebarItem(Icons.history, "History"),
+            const SizedBox(height: 32),
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 24),
+              child: Text(
+                "RECENT ANALYSIS",
+                style: TextStyle(
+                  color: textSecondary,
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: 1.2,
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Expanded(
+              child: ListView(
+                padding: EdgeInsets.zero,
+                children: [
+                  _buildRecentItem("Quantum Field Analysis"),
+                  _buildRecentItem("Neural Network Optimization"),
+                  _buildRecentItem("Thermodynamic Equilibrium"),
+                  _buildRecentItem("Spectral Data Synthesis"),
+                  _buildRecentItem("Biometric Logic Flow"),
+                  _buildRecentItem("Isotope Decay Patterns"),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSidebarItem(IconData icon, String title) {
+    return ListTile(
+      leading: Icon(icon, color: Colors.white70, size: 22),
+      title: Text(
+        title,
+        style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w500),
+      ),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 4),
+      onTap: () {},
+    );
+  }
+
+  Widget _buildRecentItem(String title) {
+    return ListTile(
+      leading: const Icon(Icons.history, color: Color(0xFF8B949E), size: 18),
+      title: Text(
+        title,
+        style: const TextStyle(color: Colors.white70, fontSize: 14),
+      ),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+      dense: true,
+      onTap: () {},
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const bgColor = Color(0xFF0B1019);
+    const cardColor = Color(0xFF161B22);
+    const accentColor = Color(0xFF00E5FF);
+    const textSecondary = Color(0xFF8B949E);
+
+    return Scaffold(
+      key: _scaffoldKey,
+      backgroundColor: bgColor,
+      drawer: _buildSidebar(),
+      body: Container(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              const Color(0xFF161B22).withValues(alpha: 0.5),
+              bgColor,
+            ],
+          ),
+        ),
+        child: SafeArea(
+          child: Column(
+            children: [
+              // Custom Top App Bar
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                child: Row(
+                  children: [
+                    IconButton(
+                      icon: const Icon(Icons.menu, color: accentColor),
+                      onPressed: () => _scaffoldKey.currentState?.openDrawer(),
+                    ),
+                    const Spacer(),
+                    // Workplace Selector
+                    GestureDetector(
+                      onTap: _showPillarSelector,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.05),
+                          borderRadius: BorderRadius.circular(24),
+                          border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Text(
+                                  "Brahm-edge",
+                                  style: TextStyle(
+                                    color: accentColor,
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 14,
+                                  ),
+                                ),
+                                Text(
+                                  _selectedPillar.toUpperCase(),
+                                  style: TextStyle(
+                                    color: textSecondary.withValues(alpha: 0.7),
+                                    fontSize: 8,
+                                    letterSpacing: 1.2,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ],
                             ),
+                            const SizedBox(width: 8),
+                            const Icon(Icons.keyboard_arrow_down, color: textSecondary, size: 20),
                           ],
                         ),
                       ),
                     ),
-                    const SizedBox(height: 16),
-
-                    // Quick Action Suggestions Chips
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        _buildSuggestionChip(t('health_question')),
-                        _buildSuggestionChip(t('family')),
-                        _buildSuggestionChip(t('work')),
-                        _buildSuggestionChip(t('just_thinking')),
-                      ],
-                    ),
-                    const SizedBox(height: 32),
-
-                    // Explicit On-Device Privacy Security Notice Card
-                    Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFFCE9E0),
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: const Color(0xFFE67E22).withValues(alpha: 0.3)),
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const Icon(Icons.lock, size: 14, color: Color(0xFFE67E22)),
-                          const SizedBox(width: 8),
-                          const Expanded(
-                            child: Text(
-                              "this conversation lives on this device. no server. no log.",
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                color: Color(0xFFE67E22),
-                                fontSize: 12,
-                              ),
+                    const Spacer(),
+                    IconButton(
+                      icon: Container(
+                        padding: const EdgeInsets.all(4),
+                        decoration: _isIncognito ? BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(color: accentColor, width: 2),
+                          boxShadow: [
+                            BoxShadow(
+                              color: accentColor.withValues(alpha: 0.3),
+                              blurRadius: 8,
+                              spreadRadius: 2,
                             ),
-                          ),
-                        ],
+                          ],
+                        ) : null,
+                        child: Icon(
+                          _isIncognito ? Icons.visibility : Icons.visibility_off_outlined, 
+                          color: accentColor
+                        ),
                       ),
+                      onPressed: () {
+                        setState(() {
+                          _isIncognito = !_isIncognito;
+                        });
+                      },
                     ),
                   ],
                 ),
               ),
 
-              // Bottom Input & Actions Bar
-              const Divider(height: 1, color: Color(0xFFE0E0DB)),
+              // Main Chat Content
+              Expanded(
+                child: Center(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        "Brahm-edge",
+                        style: TextStyle(
+                          color: _isIncognito ? Colors.white : accentColor,
+                          fontSize: 42,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      if (_isIncognito)
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                          decoration: BoxDecoration(
+                            color: accentColor.withValues(alpha: 0.05),
+                            borderRadius: BorderRadius.circular(24),
+                            border: Border.all(color: accentColor.withValues(alpha: 0.2)),
+                          ),
+                          child: const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.shield_outlined, color: accentColor, size: 16),
+                              SizedBox(width: 8),
+                              Text(
+                                "Incognito mode activated",
+                                style: TextStyle(
+                                  color: accentColor,
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ],
+                          ),
+                        )
+                      else
+                        const Text(
+                          "Your true companion",
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 18,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+
+              // Input Field Area
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                child: SafeArea(
+                padding: const EdgeInsets.all(16.0),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: cardColor,
+                    borderRadius: BorderRadius.circular(32),
+                    border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
+                  ),
                   child: Row(
                     children: [
-                      // File/Media Attachment Button
                       IconButton(
-                        onPressed: () {
-                          // TODO: Handle attachment logic
-                        },
-                        icon: const Icon(Icons.add, color: Colors.black54),
+                        onPressed: () {},
+                        icon: const Icon(Icons.add, color: textSecondary),
                       ),
-                      const SizedBox(width: 4),
-
-                      // Message Text Field Input Container
                       Expanded(
-                        child: Container(
-                          height: 48,
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFEBEBE0),
-                            borderRadius: BorderRadius.circular(24),
-                          ),
-                          child: TextField(
-                            controller: _controller,
-                            onSubmitted: (_) => _handleSend(),
-                            decoration: const InputDecoration(
-                              hintText: "write something...",
-                              hintStyle: TextStyle(color: Colors.grey, fontSize: 14),
-                              border: InputBorder.none,
-                              contentPadding: EdgeInsets.symmetric(vertical: 12),
-                            ),
+                        child: TextField(
+                          controller: _controller,
+                          style: const TextStyle(color: Colors.white),
+                          decoration: const InputDecoration(
+                            hintText: "Ask Brahm-edge anything...",
+                            hintStyle: TextStyle(color: textSecondary, fontSize: 16),
+                            border: InputBorder.none,
+                            contentPadding: EdgeInsets.symmetric(horizontal: 8),
                           ),
                         ),
                       ),
-                      const SizedBox(width: 4),
-
-                      // Voice Input Button
-                      IconButton(
-                        onPressed: () {
-                          // TODO: Handle voice transcription/input logic
-                        },
-                        icon: const Icon(Icons.mic_none, color: Colors.black54),
-                      ),
-                      const SizedBox(width: 4),
-
-                      // Dynamic Send Button (Changes color based on text input availability)
-                      GestureDetector(
-                        onTap: _handleSend,
-                        child: Container(
-                          width: 40,
-                          height: 40,
-                          decoration: BoxDecoration(
-                            color: _hasText ? const Color(0xFFE67E22) : const Color(0xFFB5B5A8),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: const Icon(Icons.north_east, color: Colors.white, size: 20),
+                      Container(
+                        margin: const EdgeInsets.all(4),
+                        decoration: BoxDecoration(
+                          color: _hasText ? accentColor : textSecondary.withValues(alpha: 0.3),
+                          shape: BoxShape.circle,
+                        ),
+                        child: IconButton(
+                          onPressed: _handleSend,
+                          icon: Icon(Icons.arrow_upward, color: _hasText ? bgColor : Colors.white24),
                         ),
                       ),
                     ],
@@ -289,56 +494,6 @@ class _ChatScreenState extends State<ChatScreen> {
               ),
             ],
           ),
-        );
-      },
-    );
-  }
-
-  /// Maps full language names to compact short-codes for UI chips
-  String _getShortCode(String language) {
-    switch (language) {
-      case "हिन्दी": return "Hi";
-      case "English": return "En";
-      case "தமிழ்": return "Ta";
-      case "বাংলা": return "Bn";
-      case "తెలుగు": return "Te";
-      case "मराठी": return "Mr";
-      case "ગુજરાતી": return "Gu";
-      case "ಕನ್ನಡ": return "Kn";
-      case "മലയാളം": return "Ml";
-      case "ਪੰਜਾਬী": return "Pa";
-      case "ଓଡ଼ିଆ": return "Or";
-      case "অসমীয়া": return "As";
-      case "اردو": return "Ur";
-      case "संस्कृत": return "Sa";
-      default: return "En";
-    }
-  }
-
-  /// Returns localized welcome text matching the user's active choice
-  String _getGreeting(String language) {
-    switch (language) {
-      case "हिन्दी": return "नमस्ते। मैं यहाँ हूँ - आपके साथ किसी भी विषय पर सोचने के लिए। आपके मन में क्या है?";
-      case "தமிழ்": return "வணக்கம். எதைப்பற்றியும் உங்களுடன் சிந்திக்க நான் இங்கே இருக்கிறேன். உங்கள் மனதில் என்ன இருக்கிறது?";
-      case "తెలుగు": return "నమస్కారం. దేని గురించి అయినా మీతో ఆలోచించడానికి నేను ఇక్కడ ఉన్నాను. మీ మనస్సులో ఏముంది?";
-      case "English": return "I'm here — to think with you about anything. What's on your mind?";
-      default: return "I'm here — to think with you about anything. What's on your mind?";
-    }
-  }
-
-  /// Helper widget to build consistent suggestion chips
-  Widget _buildSuggestionChip(String label) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.grey.shade400),
-      ),
-      child: Text(
-        label,
-        style: const TextStyle(
-          color: Colors.black87,
-          fontSize: 12,
         ),
       ),
     );

@@ -46,10 +46,10 @@ class _MainWrapperState extends State<MainWrapper> {
           body: _pages[_index],
           bottomNavigationBar: Container(
             decoration: BoxDecoration(
-              color: _index == 3 ? const Color(0xFF0B1019) : const Color(0xFFF5F5F0),
+              color: (_index == 1 || _index == 3) ? const Color(0xFF0B1019) : const Color(0xFFF5F5F0),
               border: Border(
                 top: BorderSide(
-                  color: _index == 3 
+                  color: (_index == 1 || _index == 3) 
                     ? Colors.white.withValues(alpha: 0.1) 
                     : Colors.grey.shade300, 
                   width: 0.5
@@ -58,10 +58,10 @@ class _MainWrapperState extends State<MainWrapper> {
             ),
             child: BottomNavigationBar(
               type: BottomNavigationBarType.fixed,
-              backgroundColor: _index == 3 ? const Color(0xFF0B1019) : const Color(0xFFF5F5F0),
+              backgroundColor: (_index == 1 || _index == 3) ? const Color(0xFF0B1019) : const Color(0xFFF5F5F0),
               currentIndex: _index,
-              selectedItemColor: _index == 3 ? const Color(0xFF00E5FF) : Colors.orange.shade800,
-              unselectedItemColor: _index == 3 ? const Color(0xFF8B949E) : Colors.grey,
+              selectedItemColor: (_index == 1 || _index == 3) ? const Color(0xFF00E5FF) : Colors.orange.shade800,
+              unselectedItemColor: (_index == 1 || _index == 3) ? const Color(0xFF8B949E) : Colors.grey,
               selectedLabelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
               unselectedLabelStyle: const TextStyle(fontSize: 12),
               // Update state to render the chosen tab view on tap

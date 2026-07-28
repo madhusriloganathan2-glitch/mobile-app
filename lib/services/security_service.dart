@@ -144,3 +144,10 @@ class SecurityService {
     bool biometricsActive = method == 'biometric' && enabled;
     return pin != null || biometricsActive;
   }
+
+  /// Retrieves whether the user has completed onboarding
+  Future<bool> isOnboarded() async {
+    String? value = await _storage.read(key: _onboardedKey);
+    return value == 'true';
+  }
+}
